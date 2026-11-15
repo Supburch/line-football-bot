@@ -56,6 +56,28 @@ def test_pick_random_delayed_command():
     assert any(c.startswith("โปรแกรม ") for c in seen)
 
 
+def test_command_for_moning_index():
+    from app.utils.helpers import MONING_COMMAND_KINDS, MONING_TEAM_KEYS, command_for_moning_index
+    from app.utils.teams import TEAM_ALIASES
+
+    assert len(MONING_COMMAND_KINDS) == 3
+    assert len(MONING_TEAM_KEYS) == 4
+    assert set(MONING_TEAM_KEYS) == set(TEAM_ALIASES)
+
+    # Fixed kinds map to their exact command strings.
+    assert command_for_moning_index(0) == "ตาราง"
+    assert command_for_moning_index(2) == "ดาวซัลโว"
+
+    # "โปรแกรมทีม" resolves to a random favorite team's fixtures command.
+    for _ in range(100):
+        cmd = command_for_moning_index(1)
+        assert cmd.startswith("โปรแกรม ")
+        assert cmd.split(" ", 1)[1] in TEAM_ALIASES
+
+    # An explicit team_key pins the command to that team.
+    assert command_for_moning_index(1, team_key="liverpool") == "โปรแกรม liverpool"
+
+
 def test_safe_url():
     assert safe_url("http://example.com") == "https://example.com"
     assert safe_url("https://example.com") == "https://example.com"

@@ -23,7 +23,12 @@ from app.utils.constants import (
 )
 from app.services.line_service import line_config, push_to
 from app.services.scheduler_service import scheduler
-from app.services.morning_greeting import commit_moning_greeting, pick_moning_greeting
+from app.services.morning_greeting import (
+    commit_moning_command,
+    commit_moning_greeting,
+    pick_moning_command,
+    pick_moning_greeting,
+)
 from app.handlers.command_handler import handle_command
 from app.repositories.supabase_client import (
     db_register_group,
@@ -32,7 +37,11 @@ from app.repositories.supabase_client import (
     db_claim_delayed_command,
     db_reopen_delayed_command,
 )
-from app.utils.helpers import extract_command, pick_random_delayed_command, safe_group_id
+from app.utils.helpers import (
+    extract_command,
+    pick_random_delayed_command,
+    safe_group_id,
+)
 
 handler = WebhookHandler(Config.LINE_SECRET)
 
@@ -59,16 +68,34 @@ def _delayed_work(job_id: str, target_id: str, cmd: str) -> bool:
 def _deliver_moning(job_id: str, target_id: str) -> bool:
     """Deliver the delayed morning greeting (the job was already claimed).
 
-    Returns True when the greeting was pushed or there was nothing to send
-    (already greeted today), False when the push failed so it can be retried.
+    The greeting is followed by one randomly-chosen display command (standings,
+    a favorite team's next 5 fixtures, or top scorers). The command rotates
+    through all three kinds without repeats, and the favorite team shown inside
+    ``โปรแกรม <team>`` rotates through all four without repeats too. Returns True
+    when the message was pushed or there was nothing to send (a weekend, or
+    already greeted today), False when the push failed so it can be retried.
     """
     picked = pick_moning_greeting()
     if picked is None:
         return True  # already greeted today — nothing more to send
     idx, greeting = picked
-    ok = push_to(target_id, greeting)
+
+    # Pick the display command that follows the greeting. If building it fails
+    # (e.g. football API hiccup), still deliver the greeting alone.
+    command_idx, command_str, team_idx = pick_moning_command()
+    messages = [greeting]
+    try:
+        command_msg = handle_command(command_str)
+    except Exception as e:
+        logger.error({"event": "moning_command_failed", "error": str(e)})
+        command_msg = None
+    if command_msg is not None:
+        messages.append(command_msg)
+
+    ok = push_to(target_id, messages)
     if ok:
         commit_moning_greeting(idx)
+        commit_moning_command(command_idx, team_idx)
     else:
         db_reopen_delayed_command(job_id)  # retry on the next cron tick
     return ok

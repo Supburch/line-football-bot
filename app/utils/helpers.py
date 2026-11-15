@@ -77,6 +77,20 @@ def extract_delayed_command(text: str) -> str:
 # handle_command() understands.
 DELAYED_COMMAND_KINDS = ("ตาราง", "โปรแกรม", "โปรแกรมทีม", "ดาวซัลโว")
 
+# The three display results shown after a "มอนิ่ง" morning greeting.
+MONING_COMMAND_KINDS = ("ตาราง", "โปรแกรมทีม", "ดาวซัลโว")
+
+# The 4 favorite teams shown via "โปรแกรม <team>" — stable rotation order
+# (dict insertion order), used so the team itself can rotate without repeats.
+MONING_TEAM_KEYS = tuple(TEAM_ALIASES.keys())
+
+
+def _command_for_kind(kind: str) -> str:
+    if kind == "โปรแกรมทีม":
+        team_key = random.choice(list(TEAM_ALIASES))
+        return f"โปรแกรม {team_key}"
+    return kind
+
 
 def pick_random_delayed_command() -> str:
     """Randomly pick one of the four delayed display commands.
@@ -87,10 +101,21 @@ def pick_random_delayed_command() -> str:
       - ``"โปรแกรม <team>"``  -> next fixtures for a random favorite team
       - ``"ดาวซัลโว"``        -> top scorers
     """
-    kind = random.choice(DELAYED_COMMAND_KINDS)
+    return _command_for_kind(random.choice(DELAYED_COMMAND_KINDS))
+
+
+def command_for_moning_index(idx: int, team_key: Optional[str] = None) -> str:
+    """Map a morning-command rotation index to the command string that
+    ``handle_command()`` understands.
+
+      - 0 -> ``"ตาราง"``
+      - 1 -> ``"โปรแกรม <team>"``  (next 5 fixtures; uses ``team_key`` if given,
+        otherwise a random favorite team)
+      - 2 -> ``"ดาวซัลโว"``
+    """
+    kind = MONING_COMMAND_KINDS[idx]
     if kind == "โปรแกรมทีม":
-        team_key = random.choice(list(TEAM_ALIASES))
-        return f"โปรแกรม {team_key}"
+        return f"โปรแกรม {team_key or random.choice(MONING_TEAM_KEYS)}"
     return kind
 
 

@@ -123,6 +123,8 @@ def cleanup_sent_events_db():
         .lt("created_at", cutoff)
         .not_.like("event_key", "dome_fc_image_%")
         .not_.like("event_key", "moning_used_%")
+        .not_.like("event_key", "moning_command_used_%")
+        .not_.like("event_key", "moning_team_used_%")
     )
 
 
@@ -234,39 +236,46 @@ def db_reopen_delayed_command(cmd_id: str):
         )
 
 
-# --- "มอนิ่ง" morning-greeting rotation ---------------------------------------
+# --- "มอนิ่ง" morning-greeting + command/team rotation ------------------------
 #
-# The rotation state lives in ``sent_events`` as ``moning_used_<index>`` rows and
-# is excluded from the 24h cleanup (see cleanup_sent_events_db) so it survives
-# Render free-tier restarts. This lets the bot cycle through all 7 greetings
-# before repeating, without ever skipping one just because a day was missed.
+# The 22 greeting sentences, the 3 follow-up display commands and the 4 favorite
+# teams ("โปรแกรม <team>") each rotate without repeats. Their "used" state lives
+# in ``sent_events`` as ``moning_used_<index>``, ``moning_command_used_<index>``
+# and ``moning_team_used_<index>`` rows and is excluded from the 24h cleanup (see
+# cleanup_sent_events_db) so it survives Render free-tier restarts — the bot
+# never skips an option just because a day was missed.
 
 MONING_USED_PREFIX = "moning_used_"
+MONING_COMMAND_USED_PREFIX = "moning_command_used_"
+MONING_TEAM_USED_PREFIX = "moning_team_used_"
 
 
-def get_moning_used_indices() -> set:
-    """Return the set of morning-greeting indices already used this rotation."""
+def _get_used_indices(prefix: str) -> set:
+    """Return the set of integer indices already used under ``prefix`` this rotation."""
     if not supabase:
         return set()
     try:
         res = execute_with_retry(
-            supabase.table("sent_events")
-            .select("event_key")
-            .like("event_key", f"{MONING_USED_PREFIX}%")
+            supabase.table("sent_events").select("event_key").like("event_key", f"{prefix}%")
         )
         used = set()
         if res and res.data:
             for row in res.data:
                 key = row.get("event_key", "")
-                if key.startswith(MONING_USED_PREFIX):
+                if key.startswith(prefix):
                     try:
-                        used.add(int(key[len(MONING_USED_PREFIX) :]))
+                        used.add(int(key[len(prefix) :]))
                     except ValueError:
                         continue
         return used
     except Exception as e:
-        logger.error({"event": "get_moning_used_indices_failed", "error": str(e)})
+        logger.error({"event": "get_used_indices_failed", "prefix": prefix, "error": str(e)})
         return set()
+
+
+def get_moning_used_indices() -> set:
+    """Return the set of morning-greeting indices already used this rotation."""
+    return _get_used_indices(MONING_USED_PREFIX)
 
 
 def mark_moning_used(index: int):
@@ -278,4 +287,38 @@ def clear_moning_used():
         return
     execute_with_retry(
         supabase.table("sent_events").delete().like("event_key", f"{MONING_USED_PREFIX}%")
+    )
+
+
+def get_moning_command_used_indices() -> set:
+    """Return the set of morning-command indices already used this rotation."""
+    return _get_used_indices(MONING_COMMAND_USED_PREFIX)
+
+
+def mark_moning_command_used(index: int):
+    mark_sent_event(f"{MONING_COMMAND_USED_PREFIX}{index}")
+
+
+def clear_moning_command_used():
+    if not supabase:
+        return
+    execute_with_retry(
+        supabase.table("sent_events").delete().like("event_key", f"{MONING_COMMAND_USED_PREFIX}%")
+    )
+
+
+def get_moning_team_used_indices() -> set:
+    """Return the set of favorite-team indices already used this rotation."""
+    return _get_used_indices(MONING_TEAM_USED_PREFIX)
+
+
+def mark_moning_team_used(index: int):
+    mark_sent_event(f"{MONING_TEAM_USED_PREFIX}{index}")
+
+
+def clear_moning_team_used():
+    if not supabase:
+        return
+    execute_with_retry(
+        supabase.table("sent_events").delete().like("event_key", f"{MONING_TEAM_USED_PREFIX}%")
     )
