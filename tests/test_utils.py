@@ -29,12 +29,15 @@ def test_extract_delayed_command():
     # Additional delayed wake words behave identically to "ได้รม".
     assert extract_delayed_command("-- เห็ด --") == ""
     assert extract_delayed_command("-- เห็ด -- ตาราง") == "ตาราง"
+    assert extract_delayed_command("-- โคย --") == ""
+    assert extract_delayed_command("-- โคย -- ตาราง") == "ตาราง"
 
 
 def test_delayed_wake_word_constants():
     assert "ได้รม" in DELAYED_WAKE_WORDS
     assert "เห็ด" in DELAYED_WAKE_WORDS
     assert "มอนิ่ง" in DELAYED_WAKE_WORDS
+    assert "โคย" in DELAYED_WAKE_WORDS
     assert DELAYED_RESPONSE_MINUTES == 4
 
 

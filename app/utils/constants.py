@@ -70,11 +70,11 @@ def is_live_score_enabled() -> bool:
 BOT_PREFIX = "บอตเว้ย"
 WAKE_WORDS = ["บอตเว้ย", "บอตโว๊ย", "บอตโว้ย"]
 
-# Delayed wake words: when a user types "-- ได้รม --" or "-- เห็ด --", the bot
-# silently picks a random display command and delivers it after
-# DELAYED_RESPONSE_MINUTES. "มอนิ่ง" is also delayed, but delivers one random
-# morning greeting instead of a football command.
-DELAYED_WAKE_WORDS = ["ได้รม", "เห็ด", "มอนิ่ง"]
+# Delayed wake words: when a user types "-- ได้รม --", "-- เห็ด --" or
+# "-- โคย --", the bot silently picks a random display command and delivers it
+# after DELAYED_RESPONSE_MINUTES. "มอนิ่ง" is also delayed, but delivers one
+# random morning greeting instead of a football command.
+DELAYED_WAKE_WORDS = ["ได้รม", "เห็ด", "มอนิ่ง", "โคย"]
 DELAYED_RESPONSE_MINUTES = 4
 
 # Subset of DELAYED_WAKE_WORDS that triggers a morning greeting. Still delayed
